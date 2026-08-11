@@ -149,6 +149,41 @@ export default class PixelsManager extends Map {
   /* -------------------------------------------- */
 
   /**
+   * Reconnect all disconnected dice after system sleep by clearing stale GATT handles.
+   * Follows the Chrome Web Bluetooth recommendation: disconnect() to clear dead state,
+   * then connect() to re-establish fresh connections.
+   * @returns {Promise<boolean>} Whether at least one die reconnected successfully.
+   */
+  async reconnectAfterSleep() {
+    const disconnected = [...this.values()].filter(c => c.pixel && !c.active);
+    if (!disconnected.length) return false;
+
+    console.log(`Pixels | Attempting post-sleep reconnection for ${disconnected.length} dice`);
+
+    const results = await Promise.allSettled(disconnected.map(async (config) => {
+      const pixel = config.pixel;
+      try {
+        // Clear stale GATT state (Chrome recommendation for post-sleep recovery)
+        if (pixel.device.gatt?.connected) {
+          pixel.device.gatt.disconnect();
+        }
+        // Small delay to let the adapter reset
+        await new Promise(r => setTimeout(r, 500));
+        // Fresh connect (gatt.connect → service discovery → notifications)
+        await pixel.connect();
+        config.active = true;
+        return true;
+      } catch (err) {
+        console.warn(`Pixels | Post-sleep reconnect failed for ${config.name}:`, err.message);
+        return false;
+      }
+    }));
+
+    pixelsDice.config?.render();
+    return results.some(r => r.status === "fulfilled" && r.value === true);
+  }
+
+  /**
    * Try reconnecting to previously known Pixels devices.
    * @returns {Promise<boolean>}
    */

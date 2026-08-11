@@ -92,4 +92,33 @@ async function _initialize(enabled) {
     const app = new PixelsConfiguration(pixelsDice.PIXELS);
     app.render(true);
   }
+
+  // Detect return from sleep/lock — clear stale GATT handles and reconnect.
+  // Chrome's Bluetooth adapter becomes stale after system sleep; the recommended
+  // fix is: disconnect() to clear dead state, then connect() to re-establish.
+  document.addEventListener("visibilitychange", async () => {
+    if (document.visibilityState !== "visible") return;
+    if (!pixelsDice.enabled) return;
+    if (!pixelsDice.PIXELS.size) return;
+    const anyConnected = [...pixelsDice.PIXELS.values()].some(c => {
+      try { return c.pixel?.device?.gatt?.connected; } catch { return false; }
+    });
+    if (anyConnected) return;
+
+    // All dice disconnected — try the disconnect/reconnect pattern
+    console.log("Pixels | Page became visible with disconnected dice, attempting post-sleep reconnection");
+    const success = await pixelsDice.PIXELS.reconnectAfterSleep();
+
+    if (!success) {
+      // Direct reconnect failed — try the advertisement path as fallback
+      await pixelsDice.PIXELS.tryReconnect();
+
+      // Wait 10 seconds for advertisement-based reconnections
+      await new Promise(r => setTimeout(r, 10_000));
+      const stillDisconnected = [...pixelsDice.PIXELS.values()].every(c => !c.active);
+      if (stillDisconnected) {
+        ui.notifications.warn("PIXELS.ERRORS.BluetoothStale", { localize: true });
+      }
+    }
+  });
 }
