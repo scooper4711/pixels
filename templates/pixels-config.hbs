@@ -1,6 +1,6 @@
 <section>
     <figure>
-        <img class="noborder" src="modules/pixels/ui/pixels-logo.webp" width="437" height="170"
+        <img class="noborder pixels-logo" src="modules/pixels/ui/pixels-logo.webp"
              alt="{{ localize "PIXELS.CONFIG.Logo" }}">
     </figure>
 
@@ -8,25 +8,34 @@
     <section class="devices">
         <h2>{{ localize "PIXELS.CONFIG.KnownDice" }} <span class="dice-count">{{ connectedCount }}/{{ totalCount }}</span></h2>
         {{#each devices}}
-        <div class="pixel flexrow {{ cssClass }}" data-pixel-id="{{ pixelId }}">
-            <span class="pixel-status {{ statusClass }}" title="{{ statusLabel }}"></span>
-            <i class="{{ denominationIcon }} pixel-die-icon"></i>
-            <h3>{{ name }} <span class="denomination">({{ denomination }})</span></h3>
-            {{#if battery}}
-            <span class="battery"><i class="fa-solid fa-battery-full"></i> {{ battery }}%</span>
-            {{/if}}
-            {{#unless active}}
-            <button type="button" class="pixel-btn reconnect" data-action="reconnectPixel"
-                    data-tooltip="{{ localize "PIXELS.CONFIG.ACTIONS.Reconnect" }}"
-                    aria-label="{{ localize "PIXELS.CONFIG.ACTIONS.Reconnect" }}">
-                <i class="fa-solid fa-bluetooth"></i> {{ localize "PIXELS.CONFIG.ACTIONS.Reconnect" }}
-            </button>
-            {{/unless}}
-            <button type="button" class="pixel-btn forget" data-action="forgetPixel"
-                    data-tooltip="{{ disconnectTooltip }}"
-                    aria-label="{{ disconnectTooltip }}">
-                <i class="fa-solid fa-times"></i>
-            </button>
+        <div class="pixel {{ cssClass }}" data-pixel-id="{{ pixelId }}">
+            <div class="pixel-col-name">
+                <i class="{{ denominationIcon }} pixel-die-icon"></i>
+                {{#if active}}
+                <span class="pixel-name clickable" data-action="blinkPixel">{{ name }} <span class="denomination">({{ denomination }})</span></span>
+                {{else}}
+                <span class="pixel-name">{{ name }} <span class="denomination">({{ denomination }})</span></span>
+                {{/if}}
+            </div>
+            <div class="pixel-col-battery">
+                {{#if battery}}
+                <span class="battery {{ batteryClass }}"><i class="fa-solid {{ batteryIcon }}"></i> {{ battery }}%</span>
+                {{/if}}
+                {{#unless active}}
+                <button type="button" class="pixel-btn reconnect" data-action="reconnectPixel"
+                        data-tooltip="{{ localize "PIXELS.CONFIG.ACTIONS.Reconnect" }}"
+                        aria-label="{{ localize "PIXELS.CONFIG.ACTIONS.Reconnect" }}">
+                    <i class="fa-solid fa-bluetooth"></i>
+                </button>
+                {{/unless}}
+            </div>
+            <div class="pixel-col-action">
+                <button type="button" class="pixel-btn forget" data-action="forgetPixel"
+                        data-tooltip="{{ disconnectTooltip }}"
+                        aria-label="{{ disconnectTooltip }}">
+                    <i class="fa-solid fa-times"></i>
+                </button>
+            </div>
         </div>
         {{/each}}
     </section>

@@ -1,6 +1,32 @@
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 
 /**
+ * Determine the CSS class for battery color coding.
+ * @param {number|null} level  Battery percentage (0-100) or null if unavailable.
+ * @returns {string}  CSS class name.
+ */
+function getBatteryClass(level) {
+  if (level === null || level === undefined) return "";
+  if (level > 50) return "battery-high";
+  if (level > 20) return "battery-medium";
+  return "battery-low";
+}
+
+/**
+ * Determine the Font Awesome battery icon based on level.
+ * @param {number|null} level  Battery percentage (0-100) or null if unavailable.
+ * @returns {string}  Font Awesome icon class.
+ */
+function getBatteryIcon(level) {
+  if (level === null || level === undefined) return "fa-battery-full";
+  if (level > 75) return "fa-battery-full";
+  if (level > 50) return "fa-battery-three-quarters";
+  if (level > 25) return "fa-battery-half";
+  if (level > 10) return "fa-battery-quarter";
+  return "fa-battery-empty";
+}
+
+/**
  * An application used for configuration of Pixels dice.
  * Displays a unified list of known dice with connection status indicators,
  * per-die reconnect buttons, and forget functionality.
@@ -14,19 +40,20 @@ export default class PixelsConfiguration extends HandlebarsApplicationMixin(Appl
   /** @override */
   static DEFAULT_OPTIONS = {
     id: "pixels-configuration",
-    classes: ["pixels", "themed", "theme-dark"],
+    classes: ["pixels"],
     tag: "form",
     window: {
       title: "PIXELS.CONFIG.Title"
     },
     position: {
-      width: 480,
+      width: 360,
       height: "auto"
     },
     actions: {
       forgetPixel: PixelsConfiguration.#onForgetPixel,
       reconnectPixel: PixelsConfiguration.#onReconnectPixel,
-      requestPixel: PixelsConfiguration.#onRequestPixel
+      requestPixel: PixelsConfiguration.#onRequestPixel,
+      blinkPixel: PixelsConfiguration.#onBlinkPixel
     }
   };
 
@@ -44,17 +71,18 @@ export default class PixelsConfiguration extends HandlebarsApplicationMixin(Appl
     const devices = [];
     for ( const config of pixelsDice.PIXELS.values() ) {
       const icon = config.denomination === "d00" ? "fa-percent" : `fa-dice-${config.denomination}`;
+      const battery = config.active ? config.pixel?.batteryLevel : null;
       devices.push({
         cssClass: config.active ? "active" : "inactive",
-        statusClass: config.active ? "connected" : "disconnected",
-        statusLabel: config.active ? "Connected" : "Disconnected",
         disconnectTooltip: config.active ? "Disconnect" : "Forget",
         name: config.name,
         pixelId: config.pixelId,
         denomination: config.denomination,
         denominationIcon: `fa-solid ${icon}`,
         active: config.active,
-        battery: config.active ? config.pixel?.batteryLevel : null
+        battery: battery,
+        batteryClass: getBatteryClass(battery),
+        batteryIcon: getBatteryIcon(battery)
       });
     }
     const denomOrder = { d4: 0, d6: 1, d8: 2, d10: 3, d00: 3, d12: 4, d20: 5 };
@@ -139,5 +167,20 @@ export default class PixelsConfiguration extends HandlebarsApplicationMixin(Appl
       }
     }
     this.render();
+  }
+
+  /* -------------------------------------------- */
+
+  /**
+   * Blink a connected Pixel die to identify it physically.
+   * @param {PointerEvent} event    The originating click event.
+   * @param {HTMLElement} target    The action target.
+   */
+  static async #onBlinkPixel(event, target) {
+    const { pixelId } = target.closest(".pixel").dataset;
+    const config = pixelsDice.PIXELS.get(pixelId);
+    if ( config?.active && config?.pixel ) {
+      await config.pixel.blink({r: 0xcc, g: 0x66, b: 0x00});
+    }
   }
 }

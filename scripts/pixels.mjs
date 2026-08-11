@@ -6,8 +6,6 @@ import * as api from "./handlers.mjs";
 /*  Client Initialization                       */
 /* -------------------------------------------- */
 
-let reconnectInterval;
-
 Hooks.on("init", function () {
 
   // Pixels enabled
@@ -52,23 +50,6 @@ Hooks.on("init", function () {
     default: {}
   });
 
-  // Heartbeat interval
-  game.settings.register("pixels", "heartBeatInterval", {
-    scope: "client",
-    name: "PIXELS.SETTINGS.HEARTBEAT.Name",
-    hint: "PIXELS.SETTINGS.HEARTBEAT.Hint",
-    config: true,
-    type: new foundry.data.fields.NumberField({
-      required: true, nullable: false, integer: true, min: 0, max: 60, step: 1, initial: 0
-    }),
-    onChange: heartBeatInterval => {
-      clearInterval(reconnectInterval);
-      if ( heartBeatInterval ) {
-        reconnectInterval = setInterval(() => pixelsDice.PIXELS.tryReconnect(), heartBeatInterval * 60_000);
-      }
-    }
-  });
-
   // Configuration menu
   game.settings.registerMenu("pixels", "configuration", {
     name: "PIXELS.SETTINGS.CONFIG.Name",
@@ -110,12 +91,5 @@ async function _initialize(enabled) {
     ui.notifications.warn("PIXELS.ERRORS.ReconnectFailed", { localize: true });
     const app = new PixelsConfiguration(pixelsDice.PIXELS);
     app.render(true);
-  }
-
-  // Schedule the reconnectPixels function to run every x minutes based on client settings
-  const heartBeatInterval = game.settings.get("pixels", "heartBeatInterval");
-  if ( heartBeatInterval ) {
-    clearInterval(reconnectInterval);
-    reconnectInterval = setInterval(() => pixelsDice.PIXELS.tryReconnect(), heartBeatInterval * 60_000);
   }
 }

@@ -17,7 +17,7 @@
     }
   ],
   "scripts": [
-    "node_modules/@systemic-games/pixels-web-connect/dist/umd/index.js"
+    "lib/pixels-ble.js"
   ],
   "esmodules": [
     "scripts/pixels.mjs"

@@ -1,43 +1,139 @@
 import { handleStatus, pendingRoll } from "./handlers.mjs";
+import FoundrySettingsAdapter from "./FoundrySettingsAdapter.mjs";
+
+const { DiceManager } = PixelsBLE;
 
 /**
- * @typedef {Object} PixelConfiguration
- * @property {string} name              The name of the connected Pixel
- * @property {string} pixelId           The unique pixel device ID.
- * @property {string} systemId          The bluetooth device system ID
- * @property {string} denomination      The die denomination.
- * @property {boolean} active           Is this pixel actively connected?
- * @property {Pixel} [pixel]            The connected Pixel device
- * @property {function} [handleRoll]    A bound handler function for roll events
- * @property {function} [handleStatus]  A bound handler function for status events
+ * Convert a numeric die type to a denomination string for Foundry.
+ * @param {number|null} dieType
+ * @returns {string}
  */
+function toDenomination(dieType) {
+  if (dieType === null || dieType === 0) return "unknown";
+  if (dieType === 100) return "d00";
+  return `d${dieType}`;
+}
+
+/**
+ * Convert the library's face value for d00 dice to Foundry's expected format.
+ * Library emits 100 for face 0, but Foundry expects 0 for the "00" face.
+ * @param {number} face
+ * @param {number} dieType
+ * @returns {number}
+ */
+function convertD00Face(face, dieType) {
+  if (dieType === 100 && face === 100) return 0;
+  return face;
+}
 
 /**
  * A custom Map which contains information about the currently connected Pixels devices.
+ * Wraps the @scooper4711/pixels-ble DiceManager internally.
  */
 export default class PixelsManager extends Map {
+
+  /** @type {DiceManager} */
+  #diceManager;
+
+  constructor() {
+    super();
+    const adapter = new FoundrySettingsAdapter();
+    this.#diceManager = new DiceManager(adapter);
+    this.#wireManagerEvents();
+  }
 
   /* -------------------------------------------- */
   /*  Map Interface                               */
   /* -------------------------------------------- */
 
-  /** @inheritDoc */
-  get (k) {
+  get(k) {
     return super.get(String(k));
   }
 
-  /** @inheritDoc */
   set(k, v) {
     super.set(String(k), v);
-    game.settings.set("pixels", "devices", this.toObject());
     return this;
   }
 
-  /** @inheritDoc */
   delete(k) {
-    const r = super.delete(String(k));
-    if ( r ) game.settings.set("pixels", "devices", this.toObject());
-    return r;
+    return super.delete(String(k));
+  }
+
+  /* -------------------------------------------- */
+  /*  Internal Event Wiring                       */
+  /* -------------------------------------------- */
+
+  #wireManagerEvents() {
+    this.#diceManager.addEventListener("dieConnected", (pixel) => {
+      this.#onPixelConnected(pixel);
+    });
+
+    this.#diceManager.addEventListener("dieDisconnected", (pixel) => {
+      this.#onPixelDisconnected(pixel);
+    });
+
+    this.#diceManager.addEventListener("dieAdded", (pixel) => {
+      this.#wirePixelRollEvent(pixel);
+    });
+  }
+
+  #wirePixelRollEvent(pixel) {
+    pixel.addEventListener("roll", ({ face, dieType }) => {
+      const config = this.#findConfigBySystemId(pixel.systemId);
+      if (!config) return;
+      const denomination = toDenomination(dieType);
+      const result = convertD00Face(face, dieType);
+      pendingRoll({ denomination, name: pixel.name, pixelId: config.pixelId }, result);
+    });
+
+    // Update denomination when die type is identified and re-render to show current battery level
+    pixel.addEventListener("battery", () => {
+      const config = this.#findConfigBySystemId(pixel.systemId);
+      if (!config) return;
+      if (pixel.dieType) {
+        const newDenomination = toDenomination(pixel.dieType);
+        if (config.denomination !== newDenomination) {
+          config.denomination = newDenomination;
+        }
+      }
+      pixelsDice.config?.render();
+    });
+  }
+
+  #onPixelConnected(pixel) {
+    const config = this.#findConfigBySystemId(pixel.systemId) || {};
+    const denomination = toDenomination(pixel.dieType);
+
+    // For brand-new connections, skip truly unsupported dice.
+    // For reconnections (config already has a denomination), always proceed.
+    if (!config.denomination && (denomination === "unknown" || denomination === "d6fudge")) return;
+
+    Object.assign(config, {
+      denomination: denomination !== "unknown" ? denomination : (config.denomination || "unknown"),
+      name: pixel.name,
+      pixelId: config.pixelId || pixel.systemId,
+      systemId: pixel.systemId,
+      pixel,
+      active: true
+    });
+    this.set(config.pixelId, config);
+    pixelsDice.config?.render();
+  }
+
+  #onPixelDisconnected(pixel) {
+    const config = this.#findConfigBySystemId(pixel.systemId);
+    if (config) {
+      config.active = false;
+      handleStatus(config, { connected: false });
+    }
+    pixelsDice.config?.render();
+  }
+
+  #findConfigBySystemId(systemId) {
+    for (const config of this.values()) {
+      if (config.systemId === systemId) return config;
+    }
+    return null;
   }
 
   /* -------------------------------------------- */
@@ -46,32 +142,18 @@ export default class PixelsManager extends Map {
 
   /**
    * Try reconnecting to previously known Pixels devices.
-   * @returns {Promise<boolean>}    Were all reconnections successful?
+   * @returns {Promise<boolean>}
    */
   async tryReconnect() {
-    if ( !this.size ) return true;
+    if (!this.size) return true;
     console.log("Pixels | Reconnecting to Pixels devices");
-    let allReconnected = true;
-    for ( const config of this.values() ) {
-      // noinspection JSUnresolvedReference
-      const pixel = await pixelsWebConnect.getPixel(config.systemId);
-      let connected;
-      if ( pixel ) {
-        try {
-          await this.connect(pixel);
-          connected = true;
-          console.log(`Pixels | Reconnected to Pixel ${config.name}`);
-        } catch(err) {
-          connected = false;
-        }
-      }
-      if ( !connected ) {
-        allReconnected = false;
-        console.warn(`Pixels | Unable to reconnect to Pixel ${config.name}`);
-      }
+    try {
+      await this.#diceManager.connectKnownDevices();
+      return true;
+    } catch (err) {
+      console.warn("Pixels | Silent reconnection failed:", err.message);
+      return false;
     }
-    pixelsDice.config?.render();
-    return allReconnected;
   }
 
   /* -------------------------------------------- */
@@ -81,84 +163,23 @@ export default class PixelsManager extends Map {
    * @returns {Promise<void>}
    */
   async request() {
-    // noinspection JSUnresolvedReference
-    const pixel = await pixelsWebConnect.requestPixel();
-    await this.connect(pixel);
+    const pixel = await this.#diceManager.requestPixel();
+    await pixel.blink({ r: 0xcc, g: 0x66, b: 0x00 });
   }
 
   /* -------------------------------------------- */
 
   /**
    * Reconnect to a specific known die by its pixel ID.
-   * First attempts a silent reconnect via the stored system ID (works when the
-   * browser has persistent Bluetooth permissions). If that fails, falls back to
-   * the device chooser so the user can manually select the die.
    * @param {string} id   The pixel ID of the die to reconnect.
    * @returns {Promise<void>}
    */
   async reconnectById(id) {
     const config = this.get(id);
-    if ( !config ) throw new Error(`No known die with pixel ID: ${id}`);
-
-    // Try silent reconnection first (requires persistent BLE permissions)
-    // noinspection JSUnresolvedReference
-    let pixel = await pixelsWebConnect.getPixel(config.systemId);
-    if ( pixel ) {
-      try {
-        await this.connect(pixel);
-        return;
-      } catch(err) {
-        console.warn(`Pixels | Direct reconnect failed for ${config.name}, falling back to device chooser`);
-      }
-    }
-
-    // Fall back to the device chooser
-    // noinspection JSUnresolvedReference
-    pixel = await pixelsWebConnect.requestPixel();
-    await this.connect(pixel);
+    if (!config) throw new Error(`No known die with pixel ID: ${id}`);
+    await this.#diceManager.reconnect(config.systemId);
   }
 
-  /* -------------------------------------------- */
-
-  /**
-   * Connect a new Pixel.
-   * @param {Pixel} pixel
-   */
-  async connect(pixel) {
-    const config = this.get(pixel.pixelId) || {};
-
-    // Attempt connection
-    await pixel.connect();
-
-    // Activate event handlers
-    config.handleRoll = roll => pendingRoll(config, roll);
-    config.handleStatus = status => handleStatus(config, status);
-    pixel.addEventListener("roll", config.handleRoll);
-    pixel.addEventListener("status", config.handleStatus);
-    const denomination = pixel.dieType === "d6pipped" ? "d6" : pixel.dieType;
-    // TODO: Core API needs to support fudge dice as an unfulfilled roll option.
-    if ( (denomination === "unknown") || (denomination === "d6fudge") ) return;
-
-    // Configure and set
-    Object.assign(config, {
-      denomination,
-      name: pixel.name,
-      pixelId: pixel.pixelId,
-      systemId: pixel.systemId,
-      pixel: pixel,
-      active: true
-    });
-    this.set(pixel.pixelId, config);
-
-    // Update the config UI if open
-    pixelsDice.config?.render();
-
-    // Confirmation blink
-    await pixel.blink(Color.from("#cc6600"));
-  }
-
-  /* -------------------------------------------- */
-  /*  Saving and Loading                          */
   /* -------------------------------------------- */
 
   /**
@@ -168,52 +189,30 @@ export default class PixelsManager extends Map {
    */
   async disconnect(id) {
     const config = this.get(id);
-    const pixel = config?.pixel;
-    if ( !config?.active || !pixel ) {
+    if (!config?.active || !config?.pixel) {
       this.delete(id);
       return;
     }
-    pixel.removeEventListener("roll", config.handleRoll);
-    pixel.removeEventListener("status", config.handleStatus);
-    await pixel.disconnect();
+    await config.pixel.disconnect();
     config.active = false;
   }
 
   /* -------------------------------------------- */
 
   /**
-   * Forget a Pixel entirely — disconnect, revoke Bluetooth permission, and
-   * remove from the known devices list.
+   * Forget a Pixel entirely — disconnect, revoke Bluetooth permission, and remove.
    * @param {string} id
    * @returns {Promise<void>}
    */
   async forget(id) {
     const config = this.get(id);
-    if ( !config ) return;
-
-    // Disconnect if active
-    const pixel = config.pixel;
-    if ( config.active && pixel ) {
-      pixel.removeEventListener("roll", config.handleRoll);
-      pixel.removeEventListener("status", config.handleStatus);
-      await pixel.disconnect();
-    }
-
-    // Revoke Bluetooth permission (un-pair) if the API is available
-    if ( navigator.bluetooth?.getDevices ) {
-      try {
-        const devices = await navigator.bluetooth.getDevices();
-        const device = devices.find(d => d.id === config.systemId);
-        if ( device?.forget ) await device.forget();
-      } catch(err) {
-        console.warn(`Pixels | Could not revoke Bluetooth permission for ${config.name}:`, err.message);
-      }
-    }
-
-    // Remove from stored devices
+    if (!config) return;
+    await this.#diceManager.forget(config.systemId);
     this.delete(id);
   }
 
+  /* -------------------------------------------- */
+  /*  Saving and Loading                          */
   /* -------------------------------------------- */
 
   /**
@@ -222,7 +221,7 @@ export default class PixelsManager extends Map {
    */
   toObject() {
     const obj = {};
-    for ( const [k, { name, systemId, pixelId, denomination }] of this.entries() ) {
+    for (const [k, { name, systemId, pixelId, denomination }] of this.entries()) {
       obj[k] = { name, systemId, pixelId, denomination };
     }
     return obj;
@@ -236,10 +235,11 @@ export default class PixelsManager extends Map {
    */
   static fromSetting() {
     const devices = game.settings.get("pixels", "devices");
-    return new this(Object.entries(devices).reduce((arr, [k, v]) => {
+    const manager = new this();
+    for (const [k, v] of Object.entries(devices)) {
       v.active = false;
-      if ( v.pixelId ) arr.push([k, v]);
-      return arr;
-    }, []));
+      if (v.pixelId) manager.set(k, v);
+    }
+    return manager;
   }
 }

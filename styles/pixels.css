@@ -1,7 +1,5 @@
 #pixels-configuration {
   .window-content {
-    background: #0d0d0d;
-    color: white;
     padding: 1rem;
   }
 
@@ -13,10 +11,15 @@
 
   & figure { margin: 0 }
 
+  .pixels-logo {
+    width: 100%;
+    height: auto;
+  }
+
   & h2 {
     font-family: var(--font-sans);
-    border-top: 1px solid #64646e;
-    border-bottom: 1px solid #64646e;
+    border-top: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+    border-bottom: 1px solid color-mix(in srgb, currentColor 30%, transparent);
     font-size: var(--font-size-16);
     text-align: center;
     margin: 0;
@@ -26,82 +29,108 @@
   .dice-count {
     font-size: var(--font-size-12);
     font-weight: normal;
-    color: #9999a6;
+    opacity: 0.6;
     margin-left: 0.5rem;
   }
 
-  /* Individual die row */
+  /* Individual die row — three-column layout */
   .pixel {
-    &.flexrow {
-      gap: 0.5rem;
-      flex-wrap: nowrap;
-      align-items: center;
-      background: #1a1a1a;
-      border: 1px solid #444;
-      border-radius: 4px;
-      padding: 0.4rem 0.6rem;
-
-      & h3 {
-        border: none;
-        margin: 0;
-        flex: 1;
-        font-size: var(--font-size-14);
-        font-weight: bold;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-      }
-
-      & .denomination {
-        font-weight: normal;
-        color: #9999a6;
-        font-size: var(--font-size-12);
-      }
-    }
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    background: color-mix(in srgb, currentColor 5%, transparent);
+    border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+    border-radius: 4px;
+    padding: 0.4rem 0.6rem;
 
     &.active {
-      border-color: #4ade80;
+      border-color: light-dark(#16a34a, #4ade80);
     }
 
     &.inactive {
-      color: #9999a6;
+      opacity: 0.6;
     }
   }
 
-  /* Green/gray status dot */
-  .pixel-status {
-    display: inline-block;
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    flex: 0 0 8px;
-    background-color: #666;
-  }
+  /* Column 1: die icon + name — takes remaining space */
+  .pixel-col-name {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 0;
+    min-width: 0;
 
-  .pixel-status.connected {
-    background-color: #4ade80;
-  }
+    .pixel-die-icon {
+      flex-shrink: 0;
+      font-size: var(--font-size-14);
+      margin-right: 0.35em;
+    }
 
-  .pixel-status.disconnected {
-    background-color: #666;
-  }
+    .pixel-name {
+      font-size: var(--font-size-14);
+      font-weight: bold;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
 
-  /* Die type icon */
-  .pixel-die-icon {
-    flex-shrink: 0;
-    color: #9999a6;
-    font-size: var(--font-size-14);
+    .denomination {
+      font-weight: normal;
+      opacity: 0.6;
+      font-size: var(--font-size-12);
+    }
   }
 
   .pixel.active .pixel-die-icon {
-    color: white;
+    color: light-dark(#16a34a, #4ade80);
+  }
+
+  .pixel.inactive .pixel-die-icon {
+    opacity: 0.5;
+  }
+
+  /* Column 2: battery or reconnect button — fixed width, left-aligned */
+  .pixel-col-battery {
+    flex: none;
+    width: 70px;
+    text-align: left;
+  }
+
+  /* Column 3: forget/disconnect button — fixed width, centered */
+  .pixel-col-action {
+    flex: none;
+    width: 30px;
+    text-align: center;
   }
 
   /* Battery indicator */
   .battery {
-    flex: none;
     font-size: var(--font-size-12);
-    color: #9999a6;
+    opacity: 0.7;
+  }
+
+  .battery.battery-high {
+    color: light-dark(#16a34a, #4ade80);
+    opacity: 1;
+  }
+
+  .battery.battery-medium {
+    color: light-dark(#a16207, #facc15);
+    opacity: 1;
+  }
+
+  .battery.battery-low {
+    color: light-dark(#dc2626, #f87171);
+    opacity: 1;
+  }
+
+  /* Clickable die name (blink to identify) */
+  .pixel-name.clickable {
+    cursor: pointer;
+  }
+
+  .pixel-name.clickable:hover {
+    color: #4a9eff;
   }
 
   /* Action buttons */
@@ -111,38 +140,36 @@
     font-size: var(--font-size-12);
     border-radius: 4px;
     cursor: pointer;
-    border: 1px solid #555;
-    background: #404040;
-    color: white;
+    border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+    background: color-mix(in srgb, currentColor 10%, transparent);
     transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
   }
 
   .pixel-btn:hover {
-    background: #4a4a4a;
-    border-color: #666;
+    background: color-mix(in srgb, currentColor 15%, transparent);
   }
 
   .pixel-btn.reconnect {
-    background: #1f4a2b;
-    border-color: #4ade80;
-    color: #4ade80;
+    background: color-mix(in srgb, light-dark(#16a34a, #4ade80) 15%, transparent);
+    border-color: light-dark(#16a34a, #4ade80);
+    color: light-dark(#16a34a, #4ade80);
   }
 
   .pixel-btn.reconnect:hover {
-    background: #2a5a35;
+    background: color-mix(in srgb, light-dark(#16a34a, #4ade80) 25%, transparent);
   }
 
   .pixel-btn.forget {
     background: transparent;
     border-color: transparent;
-    color: #9999a6;
-    padding: 4px 6px;
+    opacity: 0.6;
   }
 
   .pixel-btn.forget:hover {
-    background: #5a2a2a;
-    border-color: #f87171;
-    color: #f87171;
+    background: color-mix(in srgb, #f87171 15%, transparent);
+    border-color: light-dark(#dc2626, #f87171);
+    color: light-dark(#dc2626, #f87171);
+    opacity: 1;
   }
 
   /* Footer add button */
@@ -152,15 +179,14 @@
 
   & footer button {
     padding: 6px 12px;
-    background: #151518;
-    border: 1px solid #555;
-    color: white;
+    background: color-mix(in srgb, currentColor 5%, transparent);
+    border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
     border-radius: 4px;
     cursor: pointer;
     transition: background-color 0.2s ease;
   }
 
   & footer button:hover {
-    background: #2a2a2e;
+    background: color-mix(in srgb, currentColor 12%, transparent);
   }
 }

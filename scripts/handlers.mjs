@@ -26,12 +26,16 @@ import PixelsManager from "./manager.mjs";
 /**
  * Handle disconnection events from a Pixel device.
  * Attempt automatic re-connection, otherwise prompt user that manual re-connection is required.
- * @param {PixelConfiguration} config  The die configuration.
- * @param {string} status              The status.
+ * @param {PixelConfiguration} config          The die configuration.
+ * @param {string|{connected: boolean}} status The status (string legacy format or object).
  * @returns {Promise<void>}
  */
 export async function handleStatus(config, status) {
-  if ( status !== "disconnected") return;   // Only care about disconnected for now
+  // Support both old string format and new object format
+  const isDisconnected = typeof status === "string"
+    ? status === "disconnected"
+    : status.connected === false;
+  if ( !isDisconnected ) return;
   if ( !config.active ) return; // Already disconnected
   config.active = false;
   pixelsDice.config?.render();
@@ -96,15 +100,17 @@ function completeManualRoll(groups) {
     class: "Roll",
     evaluated: true,
     formula: formula,
-    terms: sorted.map(group => {
-      return {
+    terms: sorted.flatMap((group, i) => {
+      const dieTerm = {
         class: "Die",
         evaluated: true,
         number: group.results.length,
         faces: Number(group.denomination.slice(1)),
         modifiers: [],
         results: group.results.map(r => ({active: true, result: r}))
-      }
+      };
+      if (i === 0) return [dieTerm];
+      return [{ class: "OperatorTerm", evaluated: true, operator: "+" }, dieTerm];
     })
   }
   const roll = Roll.fromData(rollData);
