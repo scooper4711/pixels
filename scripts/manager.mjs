@@ -26,6 +26,9 @@ function convertD00Face(face, dieType) {
   return face;
 }
 
+// Track dice that have already shown a low battery warning this session
+const lowBatteryWarned = new Set();
+
 /**
  * A custom Map which contains information about the currently connected Pixels devices.
  * Wraps the @scooper4711/pixels-ble DiceManager internally.
@@ -95,6 +98,11 @@ export default class PixelsManager extends Map {
         if (config.denomination !== newDenomination) {
           config.denomination = newDenomination;
         }
+      }
+      // Low battery warning (≤20%, once per die per session)
+      if (pixel.batteryLevel !== null && pixel.batteryLevel <= 20 && !lowBatteryWarned.has(pixel.systemId)) {
+        lowBatteryWarned.add(pixel.systemId);
+        ui.notifications.error(game.i18n.format("PIXELS.ERRORS.LowBattery", { name: pixel.name, level: pixel.batteryLevel }));
       }
       pixelsDice.config?.render();
     });

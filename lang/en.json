@@ -19,6 +19,7 @@
         "Success": "Re-established connection to Pixel {name}."
       },
       "ConnectFailed": "Failed to connect to die. Please see the console (F12) for full details.",
+      "LowBattery": "Pixel {name} battery is critically low ({level}%). Consider charging soon.",
       "ReconnectFailed": "Some previously-configured Pixels dice were not able to automatically re-connect, and must be reconfigured."
     },
     "SETTINGS": {
