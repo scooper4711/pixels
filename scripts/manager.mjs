@@ -207,6 +207,22 @@ export default class PixelsManager extends Map {
    */
   async request() {
     const pixel = await this.#diceManager.requestPixel();
+
+    // Explicitly add to the Map — don't rely on dieConnected event
+    // which may fire before dieType is available
+    const existingConfig = this.#findConfigBySystemId(pixel.systemId);
+    const config = existingConfig || {};
+    Object.assign(config, {
+      denomination: toDenomination(pixel.dieType) !== "unknown" ? toDenomination(pixel.dieType) : (config.denomination || "unknown"),
+      name: pixel.name,
+      pixelId: config.pixelId || pixel.systemId,
+      systemId: pixel.systemId,
+      pixel,
+      active: true
+    });
+    this.set(config.pixelId, config);
+    pixelsDice.config?.render();
+
     await pixel.blink({ r: 0xcc, g: 0x66, b: 0x00 });
   }
 
