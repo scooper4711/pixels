@@ -254,7 +254,15 @@ function convertSubstitutedValue(result, largerFaces) {
  */
 function hasUnfulfilledSlot(method, denomination) {
   const query = `label[data-denomination="${denomination}"][data-method="${method}"] > input:not(:disabled)`;
-  for ( const app of foundry.applications.dice.RollResolver.instances() ) {
+
+  // v14+: RollResolver exposes a static instances() iterator.
+  // v13: Use the global foundry.applications.instances Map and filter by class.
+  const resolvers = foundry.applications.dice.RollResolver.instances?.()
+    ?? [...foundry.applications.instances.values()].filter(
+      app => app instanceof foundry.applications.dice.RollResolver
+    );
+
+  for ( const app of resolvers ) {
     if ( !app.rendered ) continue;
     const input = Array.from(app.element.querySelectorAll(query)).find(el => el.value === "");
     if ( input ) return true;
