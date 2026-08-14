@@ -89,14 +89,58 @@
     opacity: 0.5;
   }
 
-  /* Column 2: battery or reconnect button — fixed width, left-aligned */
+  /* Column 2: signal strength — fixed width */
+  .pixel-col-signal {
+    flex: none;
+    width: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* Signal indicator */
+  .signal-icon {
+    width: 14px;
+    height: 14px;
+  }
+
+  .signal-bar {
+    fill: color-mix(in srgb, currentColor 25%, transparent);
+  }
+
+  .signal.signal-bars-1 .bar-1,
+  .signal.signal-bars-2 .bar-1,
+  .signal.signal-bars-2 .bar-2,
+  .signal.signal-bars-3 .bar-1,
+  .signal.signal-bars-3 .bar-2,
+  .signal.signal-bars-3 .bar-3,
+  .signal.signal-bars-4 .bar-1,
+  .signal.signal-bars-4 .bar-2,
+  .signal.signal-bars-4 .bar-3,
+  .signal.signal-bars-4 .bar-4 {
+    fill: currentColor;
+  }
+
+  .signal.signal-good {
+    color: light-dark(#16a34a, #4ade80);
+  }
+
+  .signal.signal-fair {
+    color: light-dark(#a16207, #facc15);
+  }
+
+  .signal.signal-poor {
+    color: light-dark(#dc2626, #f87171);
+  }
+
+  /* Column 3: battery or reconnect button — fixed width, left-aligned */
   .pixel-col-battery {
     flex: none;
     width: 70px;
     text-align: left;
   }
 
-  /* Column 3: forget/disconnect button — fixed width, centered */
+  /* Column 4: forget/disconnect button — fixed width, centered */
   .pixel-col-action {
     flex: none;
     width: 30px;

@@ -1,6 +1,31 @@
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 
 /**
+ * Determine the number of signal bars based on RSSI dBm value.
+ * @param {number|null} rssi  RSSI value in dBm or null if unavailable.
+ * @returns {number}  Number of active bars (1-4).
+ */
+function getSignalBars(rssi) {
+  if (rssi === null || rssi === undefined) return 0;
+  if (rssi >= -65) return 4;
+  if (rssi >= -75) return 3;
+  if (rssi >= -85) return 2;
+  return 1;
+}
+
+/**
+ * Determine the CSS class for signal strength color coding.
+ * @param {number|null} rssi  RSSI value in dBm or null if unavailable.
+ * @returns {string}  CSS class name.
+ */
+function getSignalClass(rssi) {
+  if (rssi === null || rssi === undefined) return "";
+  if (rssi >= -75) return "signal-good";
+  if (rssi >= -85) return "signal-fair";
+  return "signal-poor";
+}
+
+/**
  * Determine the CSS class for battery color coding.
  * @param {number|null} level  Battery percentage (0-100) or null if unavailable.
  * @returns {string}  CSS class name.
@@ -72,6 +97,7 @@ export default class PixelsConfiguration extends HandlebarsApplicationMixin(Appl
     for ( const config of pixelsDice.PIXELS.values() ) {
       const icon = config.denomination === "d00" ? "fa-percent" : `fa-dice-${config.denomination}`;
       const battery = config.active ? config.pixel?.batteryLevel : null;
+      const rssi = config.active ? config.pixel?.rssi : null;
       devices.push({
         cssClass: config.active ? "active" : "inactive",
         disconnectTooltip: config.active ? "Disconnect" : "Forget",
@@ -82,7 +108,10 @@ export default class PixelsConfiguration extends HandlebarsApplicationMixin(Appl
         active: config.active,
         battery: battery,
         batteryClass: getBatteryClass(battery),
-        batteryIcon: getBatteryIcon(battery)
+        batteryIcon: getBatteryIcon(battery),
+        rssi: rssi,
+        signalBars: getSignalBars(rssi),
+        signalClass: getSignalClass(rssi)
       });
     }
     const denomOrder = { d4: 0, d6: 1, d8: 2, d10: 3, d00: 3, d12: 4, d20: 5 };

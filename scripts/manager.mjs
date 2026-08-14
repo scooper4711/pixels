@@ -106,6 +106,16 @@ export default class PixelsManager extends Map {
       }
       pixelsDice.config?.render();
     });
+
+    // Update signal strength on RSSI reports and re-render
+    pixel.addEventListener("rssi", () => {
+      pixelsDice.config?.render();
+    });
+
+    // Start periodic RSSI reporting (every 5 seconds)
+    pixel.reportRssi(true, 5000).catch(() => {
+      // Silently ignore — die may not support RSSI reporting
+    });
   }
 
   #onPixelConnected(pixel) {

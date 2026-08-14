@@ -1,3 +1,9 @@
 {
-  "private": true
+  "private": true,
+  "dependencies": {
+    "@scooper4711/pixels-ble": "^0.3.0"
+  },
+  "scripts": {
+    "update-lib": "cp node_modules/@scooper4711/pixels-ble/dist/umd/index.global.js lib/pixels-ble.js"
+  }
 }
